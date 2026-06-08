@@ -1915,6 +1915,24 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             }
         }
 
+        pub fn setBackgroundOpacity(self: *Self, opacity: f64) void {
+            self.draw_mutex.lock();
+            defer self.draw_mutex.unlock();
+
+            self.config.background_opacity = std.math.clamp(opacity, 0.0, 1.0);
+            self.uniforms.bg_color[3] = @intFromFloat(@round(self.config.background_opacity * 255.0));
+
+            if (comptime builtin.os.tag == .macos) switch (self.config.background_blur) {
+                .@"macos-glass-regular",
+                .@"macos-glass-clear",
+                => self.uniforms.bg_color[3] = 0,
+
+                else => {},
+            };
+
+            self.markDirty();
+        }
+
         /// Resize the screen.
         pub fn setScreenSize(
             self: *Self,

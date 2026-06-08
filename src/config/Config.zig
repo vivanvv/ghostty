@@ -1002,6 +1002,20 @@ palette: Palette = .{},
 /// On macOS, changing this configuration requires restarting Ghostty completely.
 @"background-opacity": f64 = 1.0,
 
+/// The opacity level (opposite of transparency) of the background when a
+/// macOS terminal window is not the key window. If this is unset, inactive
+/// terminal windows use `background-opacity`, preserving the existing behavior.
+/// A value of 1 is fully opaque and a value of 0 is fully transparent. A value
+/// less than 0 or greater than 1 will be clamped to the nearest valid value.
+///
+/// This only affects the terminal background and window material; it does not
+/// dim text, the cursor, or the titlebar by changing the whole window alpha.
+/// Cells with explicit background colors follow `background-opacity-cells` in
+/// the same way as `background-opacity`.
+///
+/// Only implemented on macOS. Experimental.
+@"macos-inactive-background-opacity": ?f64 = null,
+
 /// Applies background opacity to cells with an explicit background color
 /// set.
 ///
@@ -4675,6 +4689,11 @@ pub fn finalize(self: *Config) !void {
 
     // Clamp our split opacity
     self.@"unfocused-split-opacity" = @min(1.0, @max(0.15, self.@"unfocused-split-opacity"));
+
+    // Clamp our macOS inactive background opacity
+    if (self.@"macos-inactive-background-opacity") |opacity| {
+        self.@"macos-inactive-background-opacity" = std.math.clamp(opacity, 0.0, 1.0);
+    }
 
     // Clamp our contrast
     self.@"minimum-contrast" = @min(21, @max(1, self.@"minimum-contrast"));

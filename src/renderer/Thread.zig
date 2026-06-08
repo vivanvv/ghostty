@@ -462,6 +462,10 @@ fn drainMailbox(self: *Thread) !void {
                 self.syncDrawTimer();
             },
 
+            .background_opacity => |opacity| {
+                self.renderer.setBackgroundOpacity(opacity);
+            },
+
             .search_viewport_matches => |v| {
                 // Note we don't free the new value because we expect our
                 // allocators to match.

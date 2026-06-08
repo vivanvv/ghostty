@@ -618,9 +618,14 @@ class QuickTerminalController: BaseTerminalController {
         // Some APIs such as window blur have no effect unless the window is visible.
         guard window.isVisible else { return }
 
+        let backgroundOpacity = effectiveBackgroundOpacity
+        let supportsTransparency = derivedConfig.backgroundOpacity < 1 ||
+            (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity) < 1 ||
+            derivedConfig.backgroundBlur.isGlassStyle
+
         // If we have window transparency then set it transparent. Otherwise set it opaque.
         // Also check if the user has overridden transparency to be fully opaque.
-        if !isBackgroundOpaque && (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle) {
+        if !isBackgroundOpaque && supportsTransparency {
             window.isOpaque = false
 
             // This is weird, but we don't use ".clear" because this creates a look that
@@ -636,7 +641,17 @@ class QuickTerminalController: BaseTerminalController {
             window.backgroundColor = .windowBackgroundColor
         }
 
-        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: nil)
+        let preferredBackgroundColor = NSColor(ghostty.config.backgroundColor)
+            .withAlphaComponent(backgroundOpacity.clamped(to: 0.001...1))
+        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: preferredBackgroundColor)
+    }
+
+    private var effectiveBackgroundOpacity: Double {
+        let isKeyWindow = window?.isKeyWindow ?? true
+        let opacity = isKeyWindow
+            ? derivedConfig.backgroundOpacity
+            : (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity)
+        return opacity.clamped(to: 0.0...1.0)
     }
 
     private func showNoNewTabAlert() {
@@ -720,8 +735,6 @@ class QuickTerminalController: BaseTerminalController {
         self.derivedConfig = DerivedConfig(config)
 
         syncAppearance()
-
-        terminalViewContainer?.ghosttyConfigDidChange(config, preferredBackgroundColor: nil)
     }
 
     @objc private func onNewTab(notification: SwiftUI.Notification) {
@@ -739,6 +752,7 @@ class QuickTerminalController: BaseTerminalController {
         let quickTerminalSpaceBehavior: QuickTerminalSpaceBehavior
         let quickTerminalSize: QuickTerminalSize
         let backgroundOpacity: Double
+        let macosInactiveBackgroundOpacity: Double?
         let backgroundBlur: Ghostty.Config.BackgroundBlur
 
         init() {
@@ -748,6 +762,7 @@ class QuickTerminalController: BaseTerminalController {
             self.quickTerminalSpaceBehavior = .move
             self.quickTerminalSize = QuickTerminalSize()
             self.backgroundOpacity = 1.0
+            self.macosInactiveBackgroundOpacity = nil
             self.backgroundBlur = .disabled
         }
 
@@ -758,6 +773,7 @@ class QuickTerminalController: BaseTerminalController {
             self.quickTerminalSpaceBehavior = config.quickTerminalSpaceBehavior
             self.quickTerminalSize = config.quickTerminalSize
             self.backgroundOpacity = config.backgroundOpacity
+            self.macosInactiveBackgroundOpacity = config.macosInactiveBackgroundOpacity
             self.backgroundBlur = config.backgroundBlur
         }
     }

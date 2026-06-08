@@ -101,6 +101,9 @@ extension Ghostty {
         /// The configuration derived from the Ghostty config so we don't need to rely on references.
         @Published private(set) var derivedConfig: DerivedConfig
 
+        /// The background opacity most recently sent to the renderer.
+        private var rendererBackgroundOpacity: Double?
+
         /// The background color within the color palette of the surface. This is only set if it is
         /// dynamically updated. Otherwise, the background color is the default background color.
         @Published private(set) var backgroundColor: Color?
@@ -450,6 +453,17 @@ extension Ghostty {
             }
         }
 
+        func syncRendererBackgroundOpacity(isKeyWindow: Bool) {
+            let opacity = isKeyWindow
+                ? derivedConfig.backgroundOpacity
+                : (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity)
+            guard rendererBackgroundOpacity != opacity else { return }
+            guard let surface else { return }
+
+            ghostty_surface_set_background_opacity(surface, opacity)
+            rendererBackgroundOpacity = opacity
+        }
+
         override func sizeDidChange(_ size: CGSize) {
             // Ghostty wants to know the actual framebuffer size... It is very important
             // here that we use "size" and NOT the view frame. If we're in the middle of
@@ -750,6 +764,8 @@ extension Ghostty {
                    cached != self.derivedConfig.backgroundColor {
                     self.backgroundColor = nil
                 }
+
+                self.syncRendererBackgroundOpacity(isKeyWindow: self.window?.isKeyWindow ?? true)
             }
         }
 
@@ -1795,6 +1811,7 @@ extension Ghostty {
         struct DerivedConfig {
             let backgroundColor: Color
             let backgroundOpacity: Double
+            let macosInactiveBackgroundOpacity: Double?
             let backgroundBlur: Ghostty.Config.BackgroundBlur
             let macosWindowShadow: Bool
             let windowTitleFontFamily: String?
@@ -1804,6 +1821,7 @@ extension Ghostty {
             init() {
                 self.backgroundColor = Color(NSColor.windowBackgroundColor)
                 self.backgroundOpacity = 1
+                self.macosInactiveBackgroundOpacity = nil
                 self.backgroundBlur = .disabled
                 self.macosWindowShadow = true
                 self.windowTitleFontFamily = nil
@@ -1814,6 +1832,7 @@ extension Ghostty {
             init(_ config: Ghostty.Config) {
                 self.backgroundColor = config.backgroundColor
                 self.backgroundOpacity = config.backgroundOpacity
+                self.macosInactiveBackgroundOpacity = config.macosInactiveBackgroundOpacity
                 self.backgroundBlur = config.backgroundBlur
                 self.macosWindowShadow = config.macosWindowShadow
                 self.windowTitleFontFamily = config.windowTitleFontFamily

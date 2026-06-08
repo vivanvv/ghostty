@@ -266,7 +266,7 @@ extension TerminalViewContainer {
                 return nil
             }
             self.backgroundColor = preferredBackgroundColor ?? NSColor(config.backgroundColor)
-            self.backgroundOpacity = config.backgroundOpacity
+            self.backgroundOpacity = preferredBackgroundColor.map { Double($0.alphaComponent) } ?? config.backgroundOpacity
             self.cornerRadius = cornerRadius
         }
     }

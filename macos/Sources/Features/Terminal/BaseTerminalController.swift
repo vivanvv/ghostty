@@ -293,6 +293,7 @@ class BaseTerminalController: NSWindowController,
             focusedSurface = nil
         }
         syncSurfaceTreeOcclusionState()
+        syncBackgroundOpacityToSurfaceTree()
     }
 
     /// Update all surfaces with the focus state. This ensures that libghostty has an accurate view about
@@ -306,6 +307,18 @@ class BaseTerminalController: NSWindowController,
                 surfaceView.isFirstResponder
             surfaceView.focusDidChange(focused)
         }
+    }
+
+    func syncBackgroundOpacityToSurfaceTree() {
+        let isKeyWindow = window?.isKeyWindow ?? true
+        for surfaceView in surfaceTree {
+            surfaceView.syncRendererBackgroundOpacity(isKeyWindow: isKeyWindow)
+        }
+    }
+
+    func syncBackgroundOpacityForWindowKeyState() {
+        syncBackgroundOpacityToSurfaceTree()
+        syncAppearance()
     }
 
     // Call this whenever the frame changes
@@ -1273,12 +1286,15 @@ class BaseTerminalController: NSWindowController,
         DispatchQueue.main.async {
             self.syncFocusToSurfaceTree()
         }
+
+        syncBackgroundOpacityForWindowKeyState()
     }
 
     func windowDidResignKey(_ notification: Notification) {
         // Becoming/losing key means we have to notify our surface(s) that we have focus
         // so things like cursors blink, pty events are sent, etc.
         self.syncFocusToSurfaceTree()
+        syncBackgroundOpacityForWindowKeyState()
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {

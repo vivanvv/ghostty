@@ -499,6 +499,14 @@ extension Ghostty {
             return v
         }
 
+        var macosInactiveBackgroundOpacity: Double? {
+            guard let config = self.config else { return nil }
+            var v: Double = 1
+            let key = "macos-inactive-background-opacity"
+            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
+            return v
+        }
+
         var backgroundBlur: BackgroundBlur {
             guard let config = self.config else { return .disabled }
             var v: Int16 = 0

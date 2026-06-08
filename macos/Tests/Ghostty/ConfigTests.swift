@@ -163,6 +163,30 @@ struct ConfigTests {
         #expect(config.backgroundOpacity == 0.5)
     }
 
+    @Test func macosInactiveBackgroundOpacityDefaultsToNil() throws {
+        let config = try TemporaryConfig("")
+        #expect(config.macosInactiveBackgroundOpacity == nil)
+    }
+
+    @Test func macosInactiveBackgroundOpacityDoesNotOverrideBackgroundOpacityByDefault() throws {
+        let config = try TemporaryConfig("background-opacity = 0.5")
+        #expect(config.backgroundOpacity == 0.5)
+        #expect(config.macosInactiveBackgroundOpacity == nil)
+    }
+
+    @Test func macosInactiveBackgroundOpacitySetToCustom() throws {
+        let config = try TemporaryConfig("macos-inactive-background-opacity = 0.5")
+        #expect(config.macosInactiveBackgroundOpacity == 0.5)
+    }
+
+    @Test func macosInactiveBackgroundOpacityIsClamped() throws {
+        let low = try TemporaryConfig("macos-inactive-background-opacity = -0.5")
+        #expect(low.macosInactiveBackgroundOpacity == 0.0)
+
+        let high = try TemporaryConfig("macos-inactive-background-opacity = 1.5")
+        #expect(high.macosInactiveBackgroundOpacity == 1.0)
+    }
+
     @Test func windowPositionDefaultsToNil() throws {
         let config = try TemporaryConfig("")
         #expect(config.windowPositionX == nil)

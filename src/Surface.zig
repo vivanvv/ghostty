@@ -2464,6 +2464,15 @@ fn queueRender(self: *Surface) !void {
     try self.renderer_thread.wakeup.notify();
 }
 
+pub fn setBackgroundOpacity(self: *Surface, opacity: f64) !void {
+    const clamped = std.math.clamp(opacity, 0.0, 1.0);
+    _ = self.renderer_thread.mailbox.push(
+        .{ .background_opacity = clamped },
+        .{ .forever = {} },
+    );
+    try self.queueRender();
+}
+
 pub fn sizeCallback(self: *Surface, size: apprt.SurfaceSize) !void {
     // Crash metadata in case we crash in here
     crash.sentry.thread_state = self.crashThreadState();

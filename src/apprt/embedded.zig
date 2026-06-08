@@ -2115,7 +2115,8 @@ pub const CAPI = struct {
         const config = &app.config;
 
         // Do nothing if we don't have background transparency enabled
-        if (config.@"background-opacity" >= 1.0) return;
+        if (config.@"background-opacity" >= 1.0 and
+            (config.@"macos-inactive-background-opacity" orelse 1.0) >= 1.0) return;
 
         const nswindow = objc.Object.fromId(window);
         _ = CGSSetWindowBackgroundBlurRadius(
@@ -2138,6 +2139,12 @@ pub const CAPI = struct {
                 .{ .forever = {} },
             );
             surface.renderer_thread.wakeup.notify() catch {};
+        }
+
+        export fn ghostty_surface_set_background_opacity(ptr: *Surface, opacity: f64) void {
+            ptr.core_surface.setBackgroundOpacity(opacity) catch |err| {
+                log.warn("failed to set surface background opacity err={}", .{err});
+            };
         }
 
         /// This returns a CTFontRef that should be used for quicklook

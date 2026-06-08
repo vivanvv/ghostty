@@ -481,9 +481,12 @@ class TerminalWindow: NSWindow {
         //
         // Also check if the user has overridden transparency to be fully opaque.
         let forceOpaque = terminalController?.isBackgroundOpaque ?? false
+        let supportsTransparency = surfaceConfig.backgroundOpacity < 1 ||
+            (surfaceConfig.macosInactiveBackgroundOpacity ?? surfaceConfig.backgroundOpacity) < 1 ||
+            surfaceConfig.backgroundBlur.isGlassStyle
         if !styleMask.contains(.fullScreen) &&
             !forceOpaque &&
-            (surfaceConfig.backgroundOpacity < 1 || surfaceConfig.backgroundBlur.isGlassStyle) {
+            supportsTransparency {
             isOpaque = false
 
             // This is weird, but we don't use ".clear" because this creates a look that
@@ -527,13 +530,23 @@ class TerminalWindow: NSWindow {
 
             if let surface {
                 let backgroundColor = surface.backgroundColor ?? surface.derivedConfig.backgroundColor
-                let alpha = surface.derivedConfig.backgroundOpacity.clamped(to: 0.001...1)
+                let alpha = effectiveBackgroundOpacity(
+                    active: surface.derivedConfig.backgroundOpacity,
+                    inactive: surface.derivedConfig.macosInactiveBackgroundOpacity
+                ).clamped(to: 0.001...1)
                 return NSColor(backgroundColor).withAlphaComponent(alpha)
             }
         }
 
-        let alpha = derivedConfig.backgroundOpacity.clamped(to: 0.001...1)
+        let alpha = effectiveBackgroundOpacity(
+            active: derivedConfig.backgroundOpacity,
+            inactive: derivedConfig.macosInactiveBackgroundOpacity
+        ).clamped(to: 0.001...1)
         return derivedConfig.backgroundColor.withAlphaComponent(alpha)
+    }
+
+    private func effectiveBackgroundOpacity(active: Double, inactive: Double?) -> Double {
+        (isKeyWindow ? active : (inactive ?? active)).clamped(to: 0.0...1.0)
     }
 
     func updateColorSchemeForSurfaceTree() {
@@ -586,6 +599,7 @@ class TerminalWindow: NSWindow {
         let backgroundBlur: Ghostty.Config.BackgroundBlur
         let backgroundColor: NSColor
         let backgroundOpacity: Double
+        let macosInactiveBackgroundOpacity: Double?
         let macosWindowButtons: Ghostty.MacOSWindowButtons
         let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
         let windowCornerRadius: CGFloat
@@ -594,6 +608,7 @@ class TerminalWindow: NSWindow {
             self.title = nil
             self.backgroundColor = NSColor.windowBackgroundColor
             self.backgroundOpacity = 1
+            self.macosInactiveBackgroundOpacity = nil
             self.macosWindowButtons = .visible
             self.backgroundBlur = .disabled
             self.macosTitlebarStyle = .default
@@ -604,6 +619,7 @@ class TerminalWindow: NSWindow {
             self.title = config.title
             self.backgroundColor = NSColor(config.backgroundColor)
             self.backgroundOpacity = config.backgroundOpacity
+            self.macosInactiveBackgroundOpacity = config.macosInactiveBackgroundOpacity
             self.macosWindowButtons = config.macosWindowButtons
             self.backgroundBlur = config.backgroundBlur
             self.macosTitlebarStyle = config.macosTitlebarStyle
