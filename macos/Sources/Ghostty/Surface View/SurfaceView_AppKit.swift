@@ -453,11 +453,9 @@ extension Ghostty {
             }
         }
 
-        func syncRendererBackgroundOpacity(isKeyWindow: Bool) {
-            let opacity = isKeyWindow
-                ? derivedConfig.backgroundOpacity
-                : (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity)
-            guard rendererBackgroundOpacity != opacity else { return }
+        func syncRendererBackgroundOpacity(isKeyWindow: Bool, force: Bool = false) {
+            let opacity = derivedConfig.effectiveBackgroundOpacity(isKeyWindow: isKeyWindow)
+            guard force || rendererBackgroundOpacity != opacity else { return }
             guard let surface else { return }
 
             ghostty_surface_set_background_opacity(surface, opacity)
@@ -765,7 +763,11 @@ extension Ghostty {
                     self.backgroundColor = nil
                 }
 
-                self.syncRendererBackgroundOpacity(isKeyWindow: self.window?.isKeyWindow ?? true)
+                // A config reload sends a full renderer config through core first, which
+                // can reset the renderer opacity independently from this Swift-side cache.
+                self.syncRendererBackgroundOpacity(
+                    isKeyWindow: self.window?.isKeyWindow ?? true,
+                    force: true)
             }
         }
 
@@ -1838,6 +1840,20 @@ extension Ghostty {
                 self.windowTitleFontFamily = config.windowTitleFontFamily
                 self.windowAppearance = .init(ghosttyConfig: config)
                 self.scrollbar = config.scrollbar
+            }
+
+            var inactiveBackgroundOpacity: Double {
+                macosInactiveBackgroundOpacity ?? backgroundOpacity
+            }
+
+            var supportsBackgroundTransparency: Bool {
+                backgroundOpacity < 1 ||
+                    inactiveBackgroundOpacity < 1 ||
+                    backgroundBlur.isGlassStyle
+            }
+
+            func effectiveBackgroundOpacity(isKeyWindow: Bool) -> Double {
+                (isKeyWindow ? backgroundOpacity : inactiveBackgroundOpacity).clamped(to: 0.0...1.0)
             }
         }
 

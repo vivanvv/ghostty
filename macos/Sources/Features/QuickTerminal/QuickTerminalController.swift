@@ -618,14 +618,11 @@ class QuickTerminalController: BaseTerminalController {
         // Some APIs such as window blur have no effect unless the window is visible.
         guard window.isVisible else { return }
 
-        let backgroundOpacity = effectiveBackgroundOpacity
-        let supportsTransparency = derivedConfig.backgroundOpacity < 1 ||
-            (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity) < 1 ||
-            derivedConfig.backgroundBlur.isGlassStyle
+        let backgroundOpacity = derivedConfig.effectiveBackgroundOpacity(isKeyWindow: window.isKeyWindow)
 
         // If we have window transparency then set it transparent. Otherwise set it opaque.
         // Also check if the user has overridden transparency to be fully opaque.
-        if !isBackgroundOpaque && supportsTransparency {
+        if !isBackgroundOpaque && derivedConfig.supportsBackgroundTransparency {
             window.isOpaque = false
 
             // This is weird, but we don't use ".clear" because this creates a look that
@@ -644,14 +641,6 @@ class QuickTerminalController: BaseTerminalController {
         let preferredBackgroundColor = NSColor(ghostty.config.backgroundColor)
             .withAlphaComponent(backgroundOpacity.clamped(to: 0.001...1))
         terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: preferredBackgroundColor)
-    }
-
-    private var effectiveBackgroundOpacity: Double {
-        let isKeyWindow = window?.isKeyWindow ?? true
-        let opacity = isKeyWindow
-            ? derivedConfig.backgroundOpacity
-            : (derivedConfig.macosInactiveBackgroundOpacity ?? derivedConfig.backgroundOpacity)
-        return opacity.clamped(to: 0.0...1.0)
     }
 
     private func showNoNewTabAlert() {
@@ -775,6 +764,20 @@ class QuickTerminalController: BaseTerminalController {
             self.backgroundOpacity = config.backgroundOpacity
             self.macosInactiveBackgroundOpacity = config.macosInactiveBackgroundOpacity
             self.backgroundBlur = config.backgroundBlur
+        }
+
+        private var inactiveBackgroundOpacity: Double {
+            macosInactiveBackgroundOpacity ?? backgroundOpacity
+        }
+
+        var supportsBackgroundTransparency: Bool {
+            backgroundOpacity < 1 ||
+                inactiveBackgroundOpacity < 1 ||
+                backgroundBlur.isGlassStyle
+        }
+
+        func effectiveBackgroundOpacity(isKeyWindow: Bool) -> Double {
+            (isKeyWindow ? backgroundOpacity : inactiveBackgroundOpacity).clamped(to: 0.0...1.0)
         }
     }
 

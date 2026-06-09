@@ -1919,6 +1919,8 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             self.draw_mutex.lock();
             defer self.draw_mutex.unlock();
 
+            // This stores the runtime effective opacity. Config reloads can
+            // replace it with the configured background-opacity again.
             self.config.background_opacity = std.math.clamp(opacity, 0.0, 1.0);
             self.uniforms.bg_color[3] = @intFromFloat(@round(self.config.background_opacity * 255.0));
 

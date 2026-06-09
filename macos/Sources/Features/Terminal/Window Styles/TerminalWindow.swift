@@ -481,12 +481,9 @@ class TerminalWindow: NSWindow {
         //
         // Also check if the user has overridden transparency to be fully opaque.
         let forceOpaque = terminalController?.isBackgroundOpaque ?? false
-        let supportsTransparency = surfaceConfig.backgroundOpacity < 1 ||
-            (surfaceConfig.macosInactiveBackgroundOpacity ?? surfaceConfig.backgroundOpacity) < 1 ||
-            surfaceConfig.backgroundBlur.isGlassStyle
         if !styleMask.contains(.fullScreen) &&
             !forceOpaque &&
-            supportsTransparency {
+            surfaceConfig.supportsBackgroundTransparency {
             isOpaque = false
 
             // This is weird, but we don't use ".clear" because this creates a look that
@@ -530,23 +527,17 @@ class TerminalWindow: NSWindow {
 
             if let surface {
                 let backgroundColor = surface.backgroundColor ?? surface.derivedConfig.backgroundColor
-                let alpha = effectiveBackgroundOpacity(
-                    active: surface.derivedConfig.backgroundOpacity,
-                    inactive: surface.derivedConfig.macosInactiveBackgroundOpacity
-                ).clamped(to: 0.001...1)
+                let alpha = surface.derivedConfig
+                    .effectiveBackgroundOpacity(isKeyWindow: isKeyWindow)
+                    .clamped(to: 0.001...1)
                 return NSColor(backgroundColor).withAlphaComponent(alpha)
             }
         }
 
-        let alpha = effectiveBackgroundOpacity(
-            active: derivedConfig.backgroundOpacity,
-            inactive: derivedConfig.macosInactiveBackgroundOpacity
-        ).clamped(to: 0.001...1)
+        let alpha = derivedConfig
+            .effectiveBackgroundOpacity(isKeyWindow: isKeyWindow)
+            .clamped(to: 0.001...1)
         return derivedConfig.backgroundColor.withAlphaComponent(alpha)
-    }
-
-    private func effectiveBackgroundOpacity(active: Double, inactive: Double?) -> Double {
-        (isKeyWindow ? active : (inactive ?? active)).clamped(to: 0.0...1.0)
     }
 
     func updateColorSchemeForSurfaceTree() {
@@ -633,6 +624,14 @@ class TerminalWindow: NSWindow {
             default:
                 self.windowCornerRadius = 16
             }
+        }
+
+        private var inactiveBackgroundOpacity: Double {
+            macosInactiveBackgroundOpacity ?? backgroundOpacity
+        }
+
+        func effectiveBackgroundOpacity(isKeyWindow: Bool) -> Double {
+            (isKeyWindow ? backgroundOpacity : inactiveBackgroundOpacity).clamped(to: 0.0...1.0)
         }
     }
 }

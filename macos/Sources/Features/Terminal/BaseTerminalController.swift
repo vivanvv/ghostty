@@ -1012,11 +1012,15 @@ class BaseTerminalController: NSWindowController,
     // MARK: Appearance
 
     /// Toggle the background opacity between transparent and opaque states.
-    /// Do nothing if the configured background-opacity is >= 1 (already opaque).
+    /// Do nothing if the configured background opacity is fully opaque in every
+    /// window key state.
     /// Subclasses should override this to add platform-specific checks and sync appearance.
     func toggleBackgroundOpacity() {
-        // Do nothing if config is already fully opaque
-        guard ghostty.config.backgroundOpacity < 1 else { return }
+        let activeOpacity = ghostty.config.backgroundOpacity
+        let inactiveOpacity = ghostty.config.macosInactiveBackgroundOpacity ?? activeOpacity
+
+        // Do nothing if config is already fully opaque.
+        guard activeOpacity < 1 || inactiveOpacity < 1 else { return }
 
         // Do nothing if in fullscreen (transparency doesn't apply in fullscreen)
         guard let window, !window.styleMask.contains(.fullScreen) else { return }

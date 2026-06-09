@@ -52,7 +52,7 @@ pub const Message = union(enum) {
         impl: *renderer.Renderer.DerivedConfig,
     },
 
-    /// Change only the renderer background opacity.
+    /// Change only the renderer's effective background opacity.
     background_opacity: f64,
 
     /// Matches for the current viewport from the search thread. These happen

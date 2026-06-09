@@ -2464,6 +2464,11 @@ fn queueRender(self: *Surface) !void {
     try self.renderer_thread.wakeup.notify();
 }
 
+/// Set the renderer's effective background opacity.
+///
+/// This is separate from a full config update because macOS window key-state
+/// changes can temporarily use an inactive-window opacity without changing the
+/// surface's derived configuration.
 pub fn setBackgroundOpacity(self: *Surface, opacity: f64) !void {
     const clamped = std.math.clamp(opacity, 0.0, 1.0);
     _ = self.renderer_thread.mailbox.push(
