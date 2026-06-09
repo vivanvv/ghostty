@@ -1,3 +1,4 @@
+import Darwin
 import GhosttyKit
 
 extension Ghostty {
@@ -105,6 +106,20 @@ extension Ghostty {
         var ttyName: String? {
             let ttyName = AllocatedString(ghostty_surface_tty_name(surface)).string
             return ttyName.isEmpty ? nil : ttyName
+        }
+
+        /// Whether the PTY is currently in canonical mode.
+        @MainActor
+        var canonicalMode: Bool {
+            guard let ttyName else { return true }
+
+            let fd = Darwin.open(ttyName, O_RDONLY | O_NOCTTY)
+            guard fd >= 0 else { return true }
+            defer { Darwin.close(fd) }
+
+            var mode = termios()
+            guard tcgetattr(fd, &mode) == 0 else { return true }
+            return mode.c_lflag & UInt(ICANON) != 0
         }
 
         /// Send a mouse button event to the terminal.

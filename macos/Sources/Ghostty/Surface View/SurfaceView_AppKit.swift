@@ -191,6 +191,10 @@ extension Ghostty {
         // This is set to non-null during keyDown to accumulate insertText contents
         private var keyTextAccumulator: [String]?
 
+        // True when doCommand handled the current keyDown event, so keyDown
+        // should not also encode the same key for the terminal.
+        private var keyCommandHandled: Bool = false
+
         // True when we've consumed a left mouse-down only to move focus and
         // should suppress the matching mouse-up from being reported.
         private var suppressNextLeftMouseUp: Bool = false
@@ -1127,7 +1131,11 @@ extension Ghostty {
             // we call interpretKeyEvents so that we can handle complex input such as Korean
             // language.
             keyTextAccumulator = []
-            defer { keyTextAccumulator = nil }
+            keyCommandHandled = false
+            defer {
+                keyTextAccumulator = nil
+                keyCommandHandled = false
+            }
 
             // We need to know what the length of marked text was before this event to
             // know if these events cleared it.
@@ -1148,6 +1156,12 @@ extension Ghostty {
             self.lastPerformKeyEvent = nil
 
             self.interpretKeyEvents([translationEvent])
+
+            // Some standard AppKit keybindings are handled via doCommand(by:).
+            // In that case, don't also pass the source key through to the PTY.
+            if keyCommandHandled {
+                return
+            }
 
             // If our keyboard changed from this we just assume an input method
             // grabbed it and do nothing.
@@ -2060,6 +2074,51 @@ extension Ghostty.SurfaceView: NSTextInputClient {
            let current = NSApp.currentEvent,
            lastPerformKeyEvent == current.timestamp {
             NSApp.sendEvent(current)
+            return
+        }
+
+        guard let action = Self.standardScrollAction(for: selector) else { return }
+        guard let surfaceModel else { return }
+
+        // If the source key is explicitly bound in Ghostty, leave it to the
+        // normal keyDown path so user configuration takes precedence.
+        if currentEventIsGhosttyBinding() {
+            return
+        }
+
+        // Raw-mode applications expect Home/End/PageUp/PageDown style keys.
+        // Only claim standard scrolling selectors while the PTY is canonical.
+        guard surfaceModel.canonicalMode else { return }
+
+        if surfaceModel.perform(action: action) {
+            keyCommandHandled = true
+        }
+    }
+
+    private static func standardScrollAction(for selector: Selector) -> String? {
+        switch selector {
+        case #selector(NSStandardKeyBindingResponding.scrollToBeginningOfDocument(_:)):
+            return "scroll_to_top"
+        case #selector(NSStandardKeyBindingResponding.scrollToEndOfDocument(_:)):
+            return "scroll_to_bottom"
+        case #selector(NSStandardKeyBindingResponding.scrollPageUp(_:)):
+            return "scroll_page_up"
+        case #selector(NSStandardKeyBindingResponding.scrollPageDown(_:)):
+            return "scroll_page_down"
+        default:
+            return nil
+        }
+    }
+
+    private func currentEventIsGhosttyBinding() -> Bool {
+        guard let surfaceModel,
+              let event = NSApp.currentEvent,
+              event.type == .keyDown else { return false }
+
+        var ghosttyEvent = event.ghosttyKeyEvent(GHOSTTY_ACTION_PRESS)
+        return (event.characters ?? "").withCString { ptr in
+            ghosttyEvent.text = ptr
+            return surfaceModel.keyIsBinding(ghosttyEvent) != nil
         }
     }
 
